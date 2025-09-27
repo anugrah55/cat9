@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cat Sacrifice - The Price of Progress</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: #0f0f23;
+            border: 2px solid #333;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        canvas {
+            display: block;
+            background: linear-gradient(180deg, #1a1a3a 0%, #2d1b3d 50%, #3d1a2e 100%);
+        }
+
+        .ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            font-weight: 500;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .health-bar {
+            background: rgba(0,0,0,0.5);
+            padding: 8px 16px;
+            border-radius: 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .health-fill {
+            width: 80px;
+            height: 6px;
+            background: #333;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .health-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4757, #ff6b7a);
+            transition: width 0.3s ease;
+            border-radius: 3px;
+        }
+
+        .lives-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #64ffda, #48cae4);
+            transition: width 0.3s ease;
+            border-radius: 3px;
+        }
+
+        .score {
+            background: rgba(0,0,0,0.5);
+            padding: 8px 16px;
+            border-radius: 25px;
+            backdrop-filter: blur(10px);
+        }
+
+        .game-over, .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            backdrop-filter: blur(10px);
+        }
+
+        .title {
+            font-size: 3em;
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-align: center;
+            background: linear-gradient(45deg, #ff6b7a, #ffa726);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            margin-bottom: 30px;
+            opacity: 0.8;
+            text-align: center;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .sacrifice-btn {
+            background: linear-gradient(135deg, #ff4757 0%, #c44569 100%);
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            animation: pulse 2s infinite;
+        }
+
+        .sacrifice-btn:hover {
+            box-shadow: 0 10px 20px rgba(255, 71, 87, 0.4);
+        }
+
+        @keyframes pulse {
+            0% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.05); }
+            100% { transform: translateX(-50%) scale(1); }
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 0.9em;
+            opacity: 0.7;
+        }
+
+        .hidden { display: none; }
+
+        .sacrifice-effect {
+            position: absolute;
+            pointer-events: none;
+            color: #ff4757;
+            font-weight: 600;
+            font-size: 1.2em;
+            z-index: 15;
+            animation: sacrificeFade 1s ease-out forwards;
+        }
+
+        @keyframes sacrificeFade {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="ui">
+            <div class="health-bar">
+                <span>❤️ Health</span>
+                <div class="health-fill">
+                    <div class="health-inner" id="healthBar"></div>
+                </div>
+                <span id="healthText">100</span>
+            </div>
+            <div class="health-bar">
+                <span>🐱 Lives</span>
+                <div class="health-fill">
+                    <div class="lives-inner" id="livesBar"></div>
+                </div>
+                <span id="livesText">9</span>
+            </div>
+            <div class="score">
+                Level: <span id="levelText">1</span> | Score: <span id="scoreText">0</span> | Coins: <span id="coinsText">0</span>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <button class="btn sacrifice-btn hidden" id="sacrificeBtn">Sacrifice a Life (Press S)</button>
+
+        <div class="start-screen" id="startScreen">
+            <h1 class="title">CAT SACRIFICE</h1>
+            <p class="subtitle">Nine Lives, Infinite Determination</p>
+            <p style="text-align: center; margin-bottom: 30px; max-width: 400px; line-height: 1.5;">
+                You are a brave cat with 9 lives. Navigate treacherous platforms and overcome impossible barriers. 
+                Sometimes, sacrifice a life to gain extraordinary jumping powers. How many lives will you spend?
+            </p>
+            <button class="btn" onclick="startGame()">Begin Your Journey</button>
+            <div class="instructions">
+                Use ARROW KEYS or WASD to move and jump | Press S to sacrifice a life for double jump<br>
+                Collect 50 coins to gain an extra life!
+            </div>
+        </div>
+
+        <div class="game-over hidden" id="gameOver">
+            <h1 class="title">The End</h1>
+            <p class="subtitle">Your sacrifices were not in vain</p>
+            <p id="finalScore"></p>
+            <button class="btn" onclick="startGame()">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOver');
+        const healthBar = document.getElementById('healthBar');
+        const healthText = document.getElementById('healthText');
+        const livesBar = document.getElementById('livesBar');
+        const livesText = document.getElementById('livesText');
+        const scoreText = document.getElementById('scoreText');
+        const levelText = document.getElementById('levelText');
+        const sacrificeBtn = document.getElementById('sacrificeBtn');
+        const coinsText = document.getElementById('coinsText');
+        const finalScore = document.getElementById('finalScore');
+
+        let gameState = {
+            running: false,
+            level: 1,
+            score: 0,
+            coins: 0,
+            cameraX: 0,
+            platforms: [],
+            barriers: [],
+            collectibles: [],
+            particles: []
+        };
+
+        let player = {
+            x: 100,
+            y: 400,
+            width: 20,
+            height: 20,
+            vx: 0,
+            vy: 0,
+            health: 100,
+            maxHealth: 100,
+            lives: 9,
+            maxLives: 9,
+            grounded: false,
+            canDoubleJump: false,
+            hasUsedDoubleJump: false,
+            speed: 5,
+            jumpPower: 15,
+            color: '#64ffda'
+        };
+
+        let keys = {};
+        let levelProgress = 0;
+        let showSacrificeButton = false;
+
+        // Input handling
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // Generate level
+        function generateLevel(level) {
+            gameState.platforms = [];
+            gameState.barriers = [];
+            gameState.collectibles = [];
+            
+            // Starting platform
+            gameState.platforms.push({x: 0, y: 500, width: 200, height: 20});
+            
+            let x = 250;
+            let difficulty = Math.min(level * 0.3, 3);
+            
+            for (let i = 0; i < 15 + level * 2; i++) {
+                // Regular platforms
+                let platWidth = 80 + Math.random() * 100;
+                let platHeight = 20;
+                let platY = 300 + Math.sin(i * 0.5) * 150 + Math.random() * 100;
+                
+                gameState.platforms.push({
+                    x: x,
+                    y: platY,
+                    width: platWidth,
+                    height: platHeight
+                });
+
+                // Add barriers that require sacrifice to pass
+                if (i > 2 && Math.random() < 0.4 + difficulty * 0.1) {
+                    gameState.barriers.push({
+                        x: x + platWidth + 50,
+                        y: platY - 150,
+                        width: 20,
+                        height: 150,
+                        passable: false
+                    });
+                }
+
+                // Collectibles
+                if (Math.random() < 0.6) {
+                    gameState.collectibles.push({
+                        x: x + platWidth/2,
+                        y: platY - 30,
+                        width: 15,
+                        height: 15,
+                        collected: false,
+                        value: 10 * level,
+                        coinValue: 1
+                    });
+                }
+
+                x += 150 + Math.random() * 200;
+            }
+
+            // Goal platform
+            gameState.platforms.push({x: x, y: 400, width: 150, height: 20, isGoal: true});
+            
+            levelProgress = x;
+        }
+
+        function updatePlayer() {
+            // Sacrifice mechanic with S key
+            if (keys['KeyS'] && player.lives > 0 && !player.hasUsedDoubleJump) {
+                player.lives--;
+                player.canDoubleJump = true;
+                showSacrificeEffect("Life Sacrificed! Double Jump Ready!", '#ff6b7a');
+                
+                // Particle effect for sacrifice
+                for (let i = 0; i < 12; i++) {
+                    gameState.particles.push({
+                        x: player.x + player.width/2,
+                        y: player.y + player.height/2,
+                        vx: (Math.random() - 0.5) * 8,
+                        vy: (Math.random() - 0.5) * 8,
+                        life: 35,
+                        color: '#ff6b7a'
+                    });
+                }
+                keys['KeyS'] = false; // Prevent holding
+            }
+
+            // Horizontal movement
+            if (keys['ArrowLeft'] || keys['KeyA']) {
+                player.vx = Math.max(player.vx - 1, -player.speed);
+            } else if (keys['ArrowRight'] || keys['KeyD']) {
+                player.vx = Math.min(player.vx + 1, player.speed);
+            } else {
+                player.vx *= 0.8;
+            }
+
+            // Jumping - Enhanced with double jump
+            if ((keys['ArrowUp'] || keys['KeyW'] || keys['Space'])) {
+                if (player.grounded) {
+                    player.vy = -player.jumpPower;
+                    player.grounded = false;
+                    player.hasUsedDoubleJump = false;
+                } else if (player.canDoubleJump && !player.hasUsedDoubleJump) {
+                    // Double jump with higher power
+                    player.vy = -(player.jumpPower + 8);
+                    player.hasUsedDoubleJump = true;
+                    player.canDoubleJump = false;
+                    
+                    // Double jump particle effect
+                    for (let i = 0; i < 10; i++) {
+                        gameState.particles.push({
+                            x: player.x + player.width/2,
+                            y: player.y + player.height,
+                            vx: (Math.random() - 0.5) * 6,
+                            vy: Math.random() * 3 + 2,
+                            life: 25,
+                            color: '#64ffda'
+                        });
+                    }
+                }
+            }
+
+            // Gravity
+            player.vy += 0.8;
+            
+            // Update position
+            player.x += player.vx;
+            player.y += player.vy;
+
+            // Platform collision
+            player.grounded = false;
+            for (let platform of gameState.platforms) {
+                if (player.x < platform.x + platform.width &&
+                    player.x + player.width > platform.x &&
+                    player.y + player.height > platform.y &&
+                    player.y + player.height < platform.y + platform.height + 10 &&
+                    player.vy > 0) {
+                    
+                    player.y = platform.y - player.height;
+                    player.vy = 0;
+                    player.grounded = true;
+                    player.hasUsedDoubleJump = false;
+                    
+                    if (platform.isGoal) {
+                        nextLevel();
+                    }
+                }
+            }
+
+            // Collectibles
+            for (let collectible of gameState.collectibles) {
+                if (!collectible.collected &&
+                    player.x < collectible.x + collectible.width &&
+                    player.x + player.width > collectible.x &&
+                    player.y < collectible.y + collectible.height &&
+                    player.y + player.height > collectible.y) {
+                    
+                    collectible.collected = true;
+                    gameState.score += collectible.value;
+                    gameState.coins += collectible.coinValue;
+                    
+                    // Check if we earned an extra life
+                    if (gameState.coins >= 50) {
+                        gameState.coins -= 50;
+                        player.lives = Math.min(player.maxLives, player.lives + 1);
+                        showSacrificeEffect("Extra Life Earned! +1 Life", '#32CD32');
+                        
+                        // Special particle effect for extra life
+                        for (let i = 0; i < 15; i++) {
+                            gameState.particles.push({
+                                x: player.x + player.width/2,
+                                y: player.y + player.height/2,
+                                vx: (Math.random() - 0.5) * 10,
+                                vy: (Math.random() - 0.5) * 10,
+                                life: 45,
+                                color: '#32CD32'
+                            });
+                        }
+                    }
+                    
+                    // Particle effect for coin collection
+                    for (let i = 0; i < 8; i++) {
+                        gameState.particles.push({
+                            x: collectible.x + collectible.width/2,
+                            y: collectible.y + collectible.height/2,
+                            vx: (Math.random() - 0.5) * 8,
+                            vy: (Math.random() - 0.5) * 8,
+                            life: 30,
+                            color: '#ffd700'
+                        });
+                    }
+                }
+            }
+
+            // Check for barriers that might need sacrifice
+            showSacrificeButton = false;
+            for (let barrier of gameState.barriers) {
+                if (Math.abs(player.x - barrier.x) < 150 && 
+                    player.y > barrier.y && 
+                    player.lives > 0) {
+                    showSacrificeButton = true;
+                    break;
+                }
+            }
+
+            // Death conditions
+            if (player.y > canvas.height || (player.health <= 0 && player.lives <= 0)) {
+                gameOver();
+            } else if (player.y > canvas.height && player.lives > 0) {
+                // Respawn if has lives
+                player.y = 400;
+                player.x = Math.max(100, player.x - 100);
+                player.vy = 0;
+                player.vx = 0;
+            }
+
+            // Update camera
+            let targetCameraX = player.x - canvas.width / 3;
+            gameState.cameraX += (targetCameraX - gameState.cameraX) * 0.1;
+        }
+
+        function showSacrificeEffect(text, color = '#ff4757') {
+            const effect = document.createElement('div');
+            effect.className = 'sacrifice-effect';
+            effect.textContent = text;
+            effect.style.left = '50%';
+            effect.style.top = '50%';
+            effect.style.color = color;
+            document.querySelector('.game-container').appendChild(effect);
+            
+            setTimeout(() => {
+                effect.remove();
+            }, 1000);
+        }
+
+        function updateParticles() {
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                let particle = gameState.particles[i];
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.vy += 0.3;
+                particle.life--;
+                
+                if (particle.life <= 0) {
+                    gameState.particles.splice(i, 1);
+                }
+            }
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            ctx.translate(-gameState.cameraX, 0);
+            
+            // Platforms
+            for (let platform of gameState.platforms) {
+                if (platform.isGoal) {
+                    ctx.fillStyle = '#ffd700';
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#ffd700';
+                } else {
+                    ctx.fillStyle = '#4a5568';
+                    ctx.shadowBlur = 0;
+                }
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+            }
+            
+            // Barriers
+            ctx.fillStyle = '#ff4757';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ff4757';
+            for (let barrier of gameState.barriers) {
+                ctx.fillRect(barrier.x, barrier.y, barrier.width, barrier.height);
+            }
+            
+            // Collectibles
+            ctx.fillStyle = '#ffd700';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ffd700';
+            for (let collectible of gameState.collectibles) {
+                if (!collectible.collected) {
+                    ctx.fillRect(collectible.x, collectible.y, collectible.width, collectible.height);
+                }
+            }
+            
+            // Player - Draw as a realistic cat
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = player.color;
+            
+            // Cat body (oval shape)
+            ctx.fillStyle = '#FF8C69'; // Sandy brown cat color
+            ctx.beginPath();
+            ctx.ellipse(player.x + player.width/2, player.y + 12, 10, 6, 0, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Cat head (circular)
+            ctx.beginPath();
+            ctx.ellipse(player.x + player.width/2, player.y + 4, 7, 6, 0, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Cat ears (triangular)
+            ctx.beginPath();
+            ctx.moveTo(player.x + 4, player.y);
+            ctx.lineTo(player.x + 7, player.y - 4);
+            ctx.lineTo(player.x + 10, player.y);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(player.x + 10, player.y);
+            ctx.lineTo(player.x + 13, player.y - 4);
+            ctx.lineTo(player.x + 16, player.y);
+            ctx.fill();
+            
+            // Inner ears (pink)
+            ctx.fillStyle = '#FFB6C1';
+            ctx.beginPath();
+            ctx.moveTo(player.x + 5, player.y - 1);
+            ctx.lineTo(player.x + 7, player.y - 3);
+            ctx.lineTo(player.x + 9, player.y - 1);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(player.x + 11, player.y - 1);
+            ctx.lineTo(player.x + 13, player.y - 3);
+            ctx.lineTo(player.x + 15, player.y - 1);
+            ctx.fill();
+            
+            // Cat legs
+            ctx.fillStyle = '#FF8C69';
+            ctx.fillRect(player.x + 3, player.y + 16, 3, 4);  // Front left leg
+            ctx.fillRect(player.x + 8, player.y + 16, 3, 4);  // Front right leg
+            ctx.fillRect(player.x + 12, player.y + 16, 3, 4); // Back right leg
+            ctx.fillRect(player.x + 17, player.y + 16, 3, 4); // Back left leg
+            
+            // Cat tail (curved)
+            ctx.strokeStyle = '#FF8C69';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.width + 2, player.y + 10);
+            ctx.quadraticCurveTo(player.x + player.width + 8, player.y + 5, player.x + player.width + 10, player.y + 12);
+            ctx.stroke();
+            
+            // Eyes (green cat eyes)
+            ctx.fillStyle = '#32CD32';
+            ctx.beginPath();
+            ctx.ellipse(player.x + 6, player.y + 3, 2, 1.5, 0, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(player.x + 14, player.y + 3, 2, 1.5, 0, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Eye pupils (vertical slits)
+            ctx.fillStyle = 'black';
+            ctx.fillRect(player.x + 5.5, player.y + 2, 1, 2);
+            ctx.fillRect(player.x + 13.5, player.y + 2, 1, 2);
+            
+            // Nose (pink triangle)
+            ctx.fillStyle = '#FFB6C1';
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.width/2, player.y + 5);
+            ctx.lineTo(player.x + player.width/2 - 1, player.y + 7);
+            ctx.lineTo(player.x + player.width/2 + 1, player.y + 7);
+            ctx.fill();
+            
+            // Mouth (small curve)
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + 7, 2, 0, Math.PI);
+            ctx.stroke();
+            
+            // Whiskers
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            // Left whiskers
+            ctx.moveTo(player.x + 2, player.y + 5);
+            ctx.lineTo(player.x - 2, player.y + 4);
+            ctx.moveTo(player.x + 2, player.y + 7);
+            ctx.lineTo(player.x - 2, player.y + 7);
+            // Right whiskers
+            ctx.moveTo(player.x + 18, player.y + 5);
+            ctx.lineTo(player.x + 22, player.y + 4);
+            ctx.moveTo(player.x + 18, player.y + 7);
+            ctx.lineTo(player.x + 22, player.y + 7);
+            ctx.stroke();
+            
+            // Stripes on the cat
+            ctx.fillStyle = '#CD853F';
+            ctx.fillRect(player.x + 3, player.y + 10, 14, 1);
+            ctx.fillRect(player.x + 4, player.y + 13, 12, 1);
+            ctx.fillRect(player.x + 5, player.y + 16, 10, 1);
+            
+            // Double jump indicator (magical aura)
+            if (player.canDoubleJump) {
+                ctx.shadowBlur = 25;
+                ctx.shadowColor = '#ff6b7a';
+                ctx.strokeStyle = '#ff6b7a';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.ellipse(player.x + player.width/2, player.y + 10, 15, 12, 0, 0, 2 * Math.PI);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            
+            // Particles
+            for (let particle of gameState.particles) {
+                ctx.globalAlpha = particle.life / 40;
+                ctx.fillStyle = particle.color;
+                ctx.fillRect(particle.x, particle.y, 3, 3);
+            }
+            ctx.globalAlpha = 1;
+            
+            ctx.restore();
+            
+            // UI Updates
+            healthBar.style.width = (player.health / player.maxHealth * 100) + '%';
+            healthText.textContent = Math.max(0, Math.floor(player.health));
+            livesBar.style.width = (player.lives / player.maxLives * 100) + '%';
+            livesText.textContent = player.lives;
+            scoreText.textContent = gameState.score;
+            coinsText.textContent = gameState.coins;
+            levelText.textContent = gameState.level;
+            
+            if (showSacrificeButton && player.lives > 0) {
+                sacrificeBtn.classList.remove('hidden');
+            } else {
+                sacrificeBtn.classList.add('hidden');
+            }
+        }
+
+        function nextLevel() {
+            gameState.level++;
+            gameState.score += 100 * gameState.level;
+            player.health = Math.min(player.maxHealth, player.health + 20);
+            
+            // Reset player position and abilities
+            player.x = 100;
+            player.y = 400;
+            player.vx = 0;
+            player.vy = 0;
+            player.canDoubleJump = false;
+            player.hasUsedDoubleJump = false;
+            gameState.cameraX = 0;
+            
+            generateLevel(gameState.level);
+        }
+
+        function gameOver() {
+            gameState.running = false;
+            finalScore.textContent = `Level ${gameState.level} reached with ${gameState.score} points`;
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function startGame() {
+            gameState.running = true;
+            gameState.level = 1;
+            gameState.score = 0;
+            gameState.coins = 0;
+            gameState.cameraX = 0;
+            
+            player.health = player.maxHealth;
+            player.lives = player.maxLives;
+            player.x = 100;
+            player.y = 400;
+            player.vx = 0;
+            player.vy = 0;
+            player.canDoubleJump = false;
+            player.hasUsedDoubleJump = false;
+            
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            
+            generateLevel(1);
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (!gameState.running) return;
+            
+            updatePlayer();
+            updateParticles();
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize
+        render();
+    </script>
+</body>
+</html>
